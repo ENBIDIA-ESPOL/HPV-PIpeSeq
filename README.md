@@ -1,5 +1,8 @@
 # HPV-PipeSeq — Human Papillomavirus Amplicon Genotyping Workflow
 
+<p align="center">
+<img width="2828" height="768" alt="enbidia_banner_verde" src="https://github.com/user-attachments/assets/30207856-667f-4504-8f0a-83e6c68b093d" />
+</p>
 *Laboratorio para Ensayos Biológicos, Biológicos y Diagnósticos - ENBIDIA, ESPOL*
 
 [![Nextflow](https://img.shields.io/badge/nextflow%20DSL2-%E2%89%A521.04.0-23aa62.svg?labelColor=000000)](https://www.nextflow.io/)
