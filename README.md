@@ -22,7 +22,7 @@ The pipeline removes sequencing-specific noise (adapters, primer sequences, low-
 The pipeline is written in **Nextflow (DSL2)**, giving it modularity and reproducibility across multi-core workstations and distributed **HPC/SLURM** environments. Each tool runs in its own well-defined process, and the entire toolchain (minimap2, samtools, cutadapt, chopper, porechop_abi, NanoPlot, medaka, python3) ships in a single container image, so no local environment setup is required beyond Docker/Apptainer.
 
 <p align="center">
-<img width="1718" height="964" alt="diagrama_sin_fondo_negro" src="https://github.com/user-attachments/assets/9515b167-3416-4383-ae09-5dd1c4305ef4" />
+<img width="1944" height="1086" alt="diagrama_sin_fondo_negro_v2" src="https://github.com/user-attachments/assets/ecfece94-c4ec-48ad-a927-dee1b0542ead" />
 </p>
 
 ---
