@@ -2,7 +2,7 @@ FROM mambaorg/micromamba:2.3.2-ubuntu22.04
 
 LABEL maintainer="Johan Abad <jaabad@espol.edu.ec>"
 LABEL description="Containerized environment for HPV-PipeSeq pipeline"
-LABEL version="1.0.0"
+LABEL version="1.1.0"
 
 USER root
 
