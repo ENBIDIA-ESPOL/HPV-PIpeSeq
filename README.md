@@ -128,11 +128,6 @@ nextflow run main.nf -profile local ...
     - **Overview report** (`hpv_pipeline_report.html`): the clinician-facing report — summary KPIs, validation-control status (positive/negative controls), a per-sample results table, and quick-navigation links.
     - **Technical report** (`hpv_pipeline_report_technical.html`): QC funnel (raw → adapter-trimmed → primer-trimmed → filtered → mapped reads), a full depth-by-sample-and-genotype heatmap, mapping ledger for *all* detected genotypes (passed and not-passed), Cutadapt primer-trimming statistics, NanoPlot QC, run metadata/reproducibility appendix, and the alignment viewer.
     - **Individual reports** (`report_<alias>.html`): one lightweight, print/PDF-friendly report per patient, linked directly from both reports above.
-
-### Reference naming
-
-Reference names (the first word of each FASTA header) can follow any convention. `sanitize_reference.py` reduces them to `[A-Za-z0-9_-]` (unique, case-insensitive) so they are safe in file names, shell commands and samtools regions, and writes the original-to-normalized map to `results/reference_used/ref_names.tsv`. The only requirement is that every name contains the genotype number, which is extracted with `--genotype_regex` (default `(?i)HPV[-_]?(\d+)`, group 1 = the number; it matches `HPV16`, `HPV_16`, `hpv-16_K02718.1`, …). The run stops if a reference does not match, or if two references share the same genotype number (use `--allow_duplicate_types true` to only warn).
-
 ---
 
 ## Usage
