@@ -724,10 +724,14 @@ TECH_CSS = f"""
             padding: 0.2rem 0.6rem; border-radius: 9999px; font-size: 0.72rem; font-weight: 800;
             text-transform: uppercase; letter-spacing: 0.03em; display: inline-block;
         }}
-        .status-pass {{ background-color: {COLOR_ENBIDIA_TINT}; color: {COLOR_ENBIDIA}; border: 1px solid {COLOR_ENBIDIA_BORDER}; }}
-        .status-nopass {{ background-color: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }}
-        .ledger-row-nopass td {{ background: #fef9f9; color: #991b1b; }}
-        .ledger-row-nopass td.font-bold {{ color: #991b1b; }}
+        /* Status uses shape, not green/red (those colors are reserved for oncogenic risk):
+           passed = solid navy pill with a check mark; not passed = dashed gray outline, empty circle.
+           Same visual language as the heatmap (solid border = passed, dashed = not passed). */
+        .status-pass {{ background-color: #1e3a8a; color: #ffffff; border: 1.5px solid #1e3a8a; }}
+        .status-nopass {{ background-color: transparent; color: #64748b; border: 1.5px dashed #94a3b8; }}
+        .status-badge .st-ico {{ margin-right: 0.3rem; font-weight: 900; }}
+        .ledger-row-nopass td {{ color: #64748b; }}
+        .ledger-row-nopass td.font-bold {{ color: #475569; }}
         .ledger-title {{ font-size: 0.85rem; font-weight: 700; color: #475569; margin: 1.5rem 0 0.6rem; }}
         .heatmap-filter-bar {{ display: flex; gap: 0.6rem; justify-content: center; margin-bottom: 0.75rem; flex-wrap: wrap; }}
         .hm-filter-btn {{
@@ -1047,10 +1051,10 @@ def build_ledger_table_html(positive_rows, nopass_rows):
     body = ""
     for r, passed in combined:
         if passed:
-            badge = '<span class="status-badge status-pass">Passed</span>'
+            badge = '<span class="status-badge status-pass"><span class="st-ico" aria-hidden="true">&#10003;</span>Passed</span>'
             row_cls = ""
         else:
-            badge = '<span class="status-badge status-nopass">Not passed</span>'
+            badge = '<span class="status-badge status-nopass"><span class="st-ico" aria-hidden="true">&#9675;</span>Not passed</span>'
             row_cls = ' class="ledger-row-nopass"'
         body += (f"<tr{row_cls}><td class='font-bold'>{esc(r['genotype'])}</td><td>{r['reads']:,}</td>"
                   f"<td>{r['coverage_pct']:.1f}%</td><td>{r['depth']:.2f}×</td>"
@@ -1066,7 +1070,7 @@ RISK_DOT = {0: ('#94a3b8', 'No HPV detected'), 1: ('#72B01D', 'Low risk / non-on
             2: ('#f5b50a', 'Probable high risk'), 3: ('#dc2626', 'High risk (HR)')}
 
 
-def build_heatmap_svg(sample_labels, sample_anchors, genotypes, matrix, passed_matrix, min_depth, row_levels=None):
+def build_heatmap_svg(sample_labels, sample_anchors, genotypes, matrix, passed_matrix, min_depth, row_counts=None):
     """
     Heatmap: rows = samples, columns = genotypes (only 'HPVnn'), color = mean
     depth (log scale). Dark border = passed the threshold. Interactive (tooltip with
@@ -1086,8 +1090,8 @@ def build_heatmap_svg(sample_labels, sample_anchors, genotypes, matrix, passed_m
     # leaves extra blank space when there are few rows/columns or short labels).
     max_sample_chars = max((len(s) for s in sample_labels), default=6)
     max_geno_chars = max((len(g) for g in genotypes), default=6)
-    dot_col = 30 if row_levels else 0   # thin extra column with the risk dot
-    label_w = max(90, min(260, 50 + int(max_sample_chars * 6.6))) + dot_col
+    # label column: "sample (n)", where n = genotypes over the threshold; wide enough for its header
+    label_w = max(150, min(280, 50 + int((max_sample_chars + (6 if row_counts else 0)) * 6.6)))
     # Column labels rotated -55°: the height they take up depends on their length.
     label_h = max(55, 35 + int(max_geno_chars * 6.2 * math.sin(math.radians(55))))
     right_pad = 90
@@ -1179,15 +1183,16 @@ def build_heatmap_svg(sample_labels, sample_anchors, genotypes, matrix, passed_m
         y = i * cell_h + cell_h / 2 + 4
         if i % 2 == 1:
             row_labels += f'<rect x="0" y="{i * cell_h}" width="{label_w}" height="{cell_h}" fill="#f8fafc"/>'
-        if row_levels:
-            dot_c, dot_t = RISK_DOT[row_levels[i]]
-            row_labels += (f'<circle cx="{dot_col / 2:.0f}" cy="{i * cell_h + cell_h / 2:.1f}" r="5.5" fill="{dot_c}">'
-                           f'<title>{esc(dot_t)}</title></circle>')
+        n_tag = ""
+        tip = label
+        if row_counts:
+            n_tot, n_pass = row_counts[i]
+            n_tag = (f'<tspan dx="4" font-weight="800" fill="{"#334155" if n_pass else "#cbd5e1"}">({n_pass})</tspan>')
+            tip = (f"{label}: {n_pass} genotype{'s' if n_pass != 1 else ''} at or above the threshold; "
+                   f"{n_tot} assignment{'s' if n_tot != 1 else ''} in total")
         row_labels += (f'<a href="#{esc(anchor)}"><text x="{label_w - 10}" y="{y:.1f}" text-anchor="end" '
-                        f'font-size="12" fill="#475569" class="heatmap-row-label">{esc(label)}</text></a>')
-
-    if row_levels:
-        row_labels += f'<line x1="{dot_col}" y1="0" x2="{dot_col}" y2="{body_height}" stroke="#e2e8f0" stroke-width="1"/>'
+                        f'font-size="12" fill="#475569" class="heatmap-row-label">{esc(label)}{n_tag}'
+                        f'<title>{esc(tip)}</title></text></a>')
 
     col_labels = ""
     for j, g in enumerate(genotypes):
@@ -1237,8 +1242,12 @@ def build_heatmap_svg(sample_labels, sample_anchors, genotypes, matrix, passed_m
     #   row labels (fixed on X, moves on Y)  | cell body (moves on both)
     # "position: sticky" only works on normal HTML elements (not inside the same
     # <svg>), so each piece is its own <svg> in its own div.
+    corner_txt = (f'<text x="{label_w - 10}" y="{header_height - 24}" text-anchor="end" font-size="11" '
+                  f'font-weight="800" fill="#475569">Sample</text>'
+                  f'<text x="{label_w - 10}" y="{header_height - 10}" text-anchor="end" font-size="10" '
+                  f'font-weight="600" fill="#64748b">(# over the threshold)</text>') if row_counts else ""
     corner_svg = f"""<svg viewBox="0 0 {label_w} {header_height}" width="{label_w}" height="{header_height}"
-         xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>"""
+         xmlns="http://www.w3.org/2000/svg" aria-hidden="true">{corner_txt}</svg>"""
     header_svg = f"""<svg viewBox="0 0 {body_w} {header_height}" width="{body_w}" height="{header_height}"
          xmlns="http://www.w3.org/2000/svg" aria-hidden="true">{col_labels}</svg>"""
     rowlabel_svg = f"""<svg viewBox="0 0 {label_w} {body_height}" width="{label_w}" height="{body_height}"
@@ -1254,15 +1263,11 @@ def build_heatmap_svg(sample_labels, sample_anchors, genotypes, matrix, passed_m
     Solid, dark border = passed threshold; dashed border = there was an assignment but
     it did not pass the threshold; thin border = no assignment.
     </div>
+    <div class="heatmap-legend">Number in parentheses = genotypes of that sample over the {min_depth:g}× threshold
+    (hover over a sample name to also see its total number of assignments).</div>
     <div class="heatmap-hint">Hover over a cell to see the exact value; click to go to that sample's detail.</div>
     """
-    risk_legend_html = ""
-    if row_levels:
-        risk_legend_html = ('<div class="heatmap-risk-legend"><span class="hr-title">Dot beside each sample = '
-                            'highest oncogenic risk among its positive genotypes</span>' +
-                            "".join(f'<span class="hr-item"><i style="background:{RISK_DOT[k][0]}"></i>{RISK_DOT[k][1]}</span>'
-                                    for k in (1, 2, 3, 0)) + '</div>')
-    legend_scale_html = f"""<div class="heatmap-legend-wrap">{legend_svg}</div>{risk_legend_html}"""
+    legend_scale_html = f"""<div class="heatmap-legend-wrap">{legend_svg}</div>"""
 
     graph_html = f"""
     <div class="heatmap-filter-bar">
@@ -1562,7 +1567,7 @@ def build_appendix_html(args, medaka_info, run_meta):
     ) or "<tr><td colspan='2'>No model detection information available.</td></tr>"
 
     tool_keys = ["samtools", "minimap2", "chopper", "porechop_abi", "NanoPlot", "medaka", "python3"]
-    hash_keys = ["md5_sample_sheet", "md5_referencias", "md5_primers_bed"]
+    hash_keys = ["md5_sample_sheet", "md5_referencias", "md5_primers_fasta"]
     nf_keys = ["nextflow_session_id", "nextflow_run_name", "nextflow_version"]
 
     def kv_rows(keys):
@@ -1688,11 +1693,15 @@ def build_workbench_html(wb_id, hash_prefix, tab_labels, samples, rows_for_heigh
     for s in samples:
         tag = f'<span class="wb-tag">{esc(s["tag"])}</span>' if s.get("tag") else ""
         tag = f'<span class="wb-slot wb-slot-l">{tag}</span>'
+        dot = ""
+        if s.get("risk") is not None:
+            dc, dt = RISK_DOT[s["risk"]]
+            dot = f'<i class="wb-dot" style="background:{dc}" title="{esc(dt)}"></i>'
         cnt = s["count"]
         meta = f'<span class="wb-slot wb-slot-r"><span class="wb-count{" wb-count-zero" if not cnt else ""}">{cnt if cnt else "—"}</span></span>'
         items += (f'<button type="button" class="wb-item" data-sample="{esc(s["id"])}" '
                   f'data-search="{esc((s["label"] + " " + s.get("tag", "")).lower())}">'
-                  f'{tag}<span class="wb-item-name">{esc(s["label"])}</span>{meta}</button>')
+                  f'{tag}<span class="wb-item-name">{dot}{esc(s["label"])}</span>{meta}</button>')
 
     search = ""
     if n >= WB_SEARCH_FROM:
@@ -1802,11 +1811,12 @@ WB_CSS = """
         .rp-card table { font-size: 0.82rem; }
         .rp-card .funnel-label { width: 190px; }
         @media (max-width: 900px) { .rp-grid { grid-template-columns: 1fr; } }
-        .heatmap-risk-legend { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4rem 1.1rem;
-                   margin: 0.9rem 0 0.2rem; font-size: 0.76rem; color: #475569; }
-        .heatmap-risk-legend .hr-title { font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.7rem; color: #64748b; }
-        .heatmap-risk-legend span.hr-item { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; }
-        .heatmap-risk-legend i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+        .wb-risk-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.1rem;
+                   margin: 0 0 0.8rem; font-size: 0.76rem; color: #475569; }
+        .wb-risk-legend .hr-title { font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.7rem; color: #64748b; }
+        .wb-risk-legend span.hr-item { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; }
+        .wb-risk-legend i, .wb-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+        .wb-dot { margin-right: 0.45rem; position: relative; top: -1px; }
         .heatmap-hint { display: block; width: fit-content; max-width: 100%; margin: 0.2rem auto 1.1rem; text-align: center;
                    font-size: 0.86rem; font-weight: 800; color: #3f6b0c; background: #f3f9ed; border: 1px solid #cfe6b0;
                    border-left: 4px solid #72B01D; border-radius: 8px; padding: 0.55rem 1rem; }
@@ -1894,8 +1904,8 @@ WB_JS = r"""
         });
         if (thr > 0 && thr <= ymax) {
             var ty = sy(thr);
-            s += '<line x1="' + ml + '" y1="' + ty.toFixed(1) + '" x2="' + (W - mr) + '" y2="' + ty.toFixed(1) + '" stroke="#dc2626" stroke-width="1.3" stroke-dasharray="5 4"/>';
-            s += '<text x="' + (W - mr - 4) + '" y="' + (ty - 5).toFixed(1) + '" text-anchor="end" font-size="11" font-weight="700" fill="#dc2626">threshold ' + thr + '×</text>';
+            s += '<line x1="' + ml + '" y1="' + ty.toFixed(1) + '" x2="' + (W - mr) + '" y2="' + ty.toFixed(1) + '" stroke="#1e3a8a" stroke-width="1.3" stroke-dasharray="5 4"/>';
+            s += '<text x="' + (W - mr - 4) + '" y="' + (ty - 5).toFixed(1) + '" text-anchor="end" font-size="11" font-weight="700" fill="#1e3a8a">threshold ' + thr + '×</text>';
         }
         s += '<line x1="' + ml + '" y1="' + base + '" x2="' + (W - mr) + '" y2="' + base + '" stroke="#94a3b8"/>';
         s += '<text x="' + (ml + pw / 2) + '" y="' + (H - 4) + '" text-anchor="middle" font-size="11" fill="#475569">Position in reference (bp)</text>';
@@ -1903,7 +1913,7 @@ WB_JS = r"""
         s += '<line class="ov-guide" x1="0" y1="' + mt + '" x2="0" y2="' + base + '" stroke="#1f2937" stroke-width="1" stroke-dasharray="3 3" visibility="hidden"/>';
         s += '<rect class="ov-hit" x="' + ml + '" y="' + mt + '" width="' + pw + '" height="' + ph + '" fill="transparent"/>';
         plot.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="' + NS + '" role="img" aria-label="Overlaid coverage profiles">' + s + '</svg>';
-        cap.textContent = 'Dashed red line = ' + thr + '× threshold. Hover the chart to compare depth at each position; click a genotype to hide or show it.';
+        cap.textContent = 'Dashed navy line = ' + thr + '× threshold. Hover the chart to compare depth at each position; click a genotype to hide or show it.';
 
         var svg = el('svg', plot), hit = el('.ov-hit', plot), guide = el('.ov-guide', plot), tip = document.getElementById('cov-tooltip');
         hit.addEventListener('mousemove', function (evt) {
@@ -2470,7 +2480,7 @@ def main():
     sidebar_positivas_html = ""
     sidebar_generales_html = ""
     heatmap_samples, heatmap_anchors, heatmap_matrix, heatmap_passed = [], [], [], []
-    heatmap_levels = []   # 0 = no HPV detected, 1 = low, 2 = probable high, 3 = high risk
+    heatmap_counts = []   # (assignments with >= 1 read, of which positive) per sample
     heatmap_genotype_totals = {}  # short genotype (HPVnn) -> total depth across the run (for sorting columns)
 
     for sample in sorted(all_samples):
@@ -2516,6 +2526,8 @@ def main():
         # Positive-assignments workbench entry (Medaka profiles, same source as the medical report)
         wb_pos_samples.append({
             "id": sample, "label": display(sample), "tag": tag_txt, "count": len(positive_rows),
+            # highest oncogenic risk among the positive genotypes (0 = none): dot beside the name
+            "risk": max((get_risk_info(r.get("genotype_num"))[3] for r in positive_rows), default=0),
             "panels": [
                 '<div class="wb-tablewrap">' + build_positive_table_html(positive_rows) + '</div>'
                 + overlay_box_html("a", "Coverage map — positive genotypes"),
@@ -2580,7 +2592,7 @@ def main():
 
         row_by_geno_short = {r["genotype_short"]: r for r in geno_rows}
         positive_keys_short = {r["genotype_short"] for r in positive_rows}
-        heatmap_levels.append(max((get_risk_info(r.get('genotype_num'))[3] for r in positive_rows), default=0))
+        heatmap_counts.append((len(geno_rows), len(positive_rows)))
         heatmap_samples.append(f"{display(sample)}{type_label}")
         heatmap_anchors.append(sample)
         heatmap_matrix.append(row_by_geno_short)   # resolved per column further below
@@ -2599,11 +2611,15 @@ def main():
     ]
     heatmap_legend_html, heatmap_html = build_heatmap_svg(
         heatmap_samples, heatmap_anchors, ordered_genotypes,
-        heatmap_matrix_resolved, heatmap_passed_resolved, min_depth_val, row_levels=heatmap_levels)
+        heatmap_matrix_resolved, heatmap_passed_resolved, min_depth_val, row_counts=heatmap_counts)
 
     appendix_html = build_appendix_html(args, medaka_info, run_meta)
 
     quick_access_block = build_sample_quick_access_html(tech_nav_html) if SHOW_SAMPLE_QUICK_ACCESS else ""
+    risk_legend_html = ('<div class="wb-risk-legend"><span class="hr-title">Dot beside each sample = '
+                        'highest oncogenic risk among its positive genotypes</span>' +
+                        "".join(f'<span class="hr-item"><i style="background:{RISK_DOT[k][0]}"></i>{RISK_DOT[k][1]}</span>'
+                                for k in (3, 2, 1, 0)) + '</div>')
     wb_pos_html = build_workbench_html(
         "pos", "",
         ["Positive genotypes (≥ threshold)", "Consensus vs. reference", "Read processing"],
@@ -2709,6 +2725,7 @@ def main():
 
         <div id="asignaciones-positivas" class="tech-section">
             <div class="tech-section-title">Technical Report by Sample - Positive Assignments</div>
+            {risk_legend_html}
             {wb_pos_html}
         </div>
 
@@ -2716,7 +2733,9 @@ def main():
             <div class="tech-section-title">Mapping detail by sample - Non-positive Assignments</div>
             <p style="font-size:0.82rem;color:#64748b;margin-top:-0.5rem;">
                 Genotypes with at least one read that did not reach the depth threshold, with their
-                coverage profile. The second tab lists every assignment (positive and non-positive).
+                coverage profile. The second tab lists every assignment (positive and non-positive);
+                in its Status column a solid navy badge with a check mark means the genotype passed the
+                threshold, and a dashed gray outline means it did not.
             </p>
             {wb_led_html}
         </div>
