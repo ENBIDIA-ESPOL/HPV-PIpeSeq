@@ -1,5 +1,17 @@
 <p align="center">
-<img width="3535" height="960" alt="enbidia_banner_verde" src="https://github.com/user-attachments/assets/bfe9eb57-be31-414f-9f10-d3a36a70fbd0" />
+<img width="150" height="150" alt="favicon" src="https://github.com/user-attachments/assets/72c04fb7-19c4-40a3-88a4-ef33fbd151d0" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="HPV-PipeSeq">
+  <rect width="64" height="64" rx="14" fill="#72b01d"/>
+  <polygon points="32,8 52.8,20 52.8,44 32,56 11.2,44 11.2,20" fill="#fff"/>
+  <g fill="#4d7a0f">
+    <rect x="17" y="21" width="22" height="5" rx="2.5"/>
+    <rect x="23" y="29.5" width="26" height="5" rx="2.5"/>
+    <rect x="17" y="38" width="16" height="5" rx="2.5"/>
+  </g>
+  <circle cx="44" cy="40.5" r="3.2" fill="#72b01d"/>
+</svg>
+
+
 </p>
 
 <h1 align="center">HPV-PipeSeq</h1>
