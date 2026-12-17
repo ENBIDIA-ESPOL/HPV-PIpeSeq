@@ -17,7 +17,7 @@
 <h1 align="center">HPV-PipeSeq</h1>
 
 <p align="center">
-  Pipeline for genotyping HPV reads obteined from Nanopore<br>
+  eproducible Nextflow + Docker pipeline for HPV genotyping from Oxford Nanopore L1 amplicon reads. Trims adapters and primers (Cutadapt), filters by quality and length, maps reads to 224 reference genotypes, calls positives by mean depth, builds Medaka consensus sequences, and generates technical and clinical HTML reports.<br>
   <b>ENBIDIA</b> laboratory · Faculty of Life Sciences · ESPOL
 </p>
 
