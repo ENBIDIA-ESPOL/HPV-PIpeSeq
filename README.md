@@ -190,5 +190,6 @@ Required columns (case-insensitive, comma/semicolon/tab-separated — auto-detec
 
 ## Authors
 
-* Johan Abad-Plaza
-* Eduardo M. Merejildo
+* Johan Abad-Plaza - jaabad@espol.edu.ec 
+* Eduardo M. Merejildo - edummere@espol.edu.ec
+* Washinton B. Cárdenas - wbcarden@espol.edu.ec
